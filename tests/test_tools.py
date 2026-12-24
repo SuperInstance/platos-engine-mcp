@@ -239,9 +239,10 @@ async def test_a_proposal_must_declare_the_sequence_it_was_based_on() -> None:
         )
 
     error = excinfo.value.payload()["error"]
-    assert error["code"] == "invalid_request"
-    assert error["details"]["required"] == "expected_seq"
-    assert sdk.calls == []
+    # The core owns this rule, and it answers "validation_rejected".
+    assert error["code"] == "validation_rejected"
+    assert error["details"]["reason"] == "freshness_required"
+    assert len(sdk.calls) == 1
 
 
 async def test_a_proposal_may_carry_the_sequence_it_was_based_on() -> None:

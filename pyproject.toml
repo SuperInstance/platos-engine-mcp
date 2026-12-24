@@ -15,7 +15,9 @@ dependencies = [
   "mcp>=2.0,<3",
   # The core is not published on PyPI yet, so it is consumed from GitHub.
   # The server imports it lazily; the transport layer does not need it.
-  "platos-engine @ git+https://github.com/SuperInstance/platos_engine.git",
+  # The commit is pinned, so the core cannot change underneath this server
+  # without a pull request here.
+  "platos-engine @ git+https://github.com/SuperInstance/platos_engine.git@63b855c0d4cc3f66ac5f48ba4b69bc30baa4e26e",
 ]
 
 [project.optional-dependencies]

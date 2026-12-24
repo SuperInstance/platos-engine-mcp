@@ -265,6 +265,10 @@ class StubSDK:
                     message=f"unknown operation: {op!r}",
                 ),
             )
+        if op == "propose_delta":
+            refusal = self._missing_freshness(envelope)
+            if refusal is not None:
+                return refusal
         error = self.errors.get(op)
         if error is not None:
             return self._error(envelope, error)
@@ -279,6 +283,31 @@ class StubSDK:
             agent_id=envelope.agent_id,
             causation_id=envelope.causation_id,
             payload=deepcopy(payload),
+        )
+
+    def _missing_freshness(self, envelope: StubEnvelope) -> StubEnvelope | None:
+        """Refuse a proposal that does not declare the sequence it was based on.
+
+        The core refuses such a proposal and answers "validation_rejected".
+        The stub mirrors the core, so a test that runs against the stub sees
+        the same answer as one that runs against the core.
+        """
+        proposal = envelope.payload.get("proposal")
+        if not isinstance(proposal, dict):
+            proposal = envelope.payload
+        if "expected_seq" in proposal:
+            return None
+        return self._error(
+            envelope,
+            StubWireError(
+                code="validation_rejected",
+                retryable="terminal",
+                message=(
+                    "Rejected delta: expected_seq is required, so freshness is enforced "
+                    "rather than assumed."
+                ),
+                details={"reason": "freshness_required"},
+            ),
         )
 
     async def submit_turn(

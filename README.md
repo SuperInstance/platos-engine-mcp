@@ -13,7 +13,7 @@ git clone https://github.com/SuperInstance/platos-engine-mcp.git
 cd platos-engine-mcp
 python3 -m pip install -e ".[dev]"
 ```
-The core is consumed from GitHub (`platos-engine @ git+https://github.com/SuperInstance/platos_engine.git`) because it is not published on PyPI yet. This server calls `platos_engine.sdk.PlatoSDK`, so it needs a core build that includes the SDK facade; against an older core the server refuses to start with an explicit message rather than degrading.
+The core is consumed from GitHub (`platos-engine @ git+https://github.com/SuperInstance/platos_engine.git`) because it is not published on PyPI yet. The dependency is pinned to a commit, `63b855c`, so the core cannot change underneath this server without a pull request here. This server calls `platos_engine.sdk.PlatoSDK`, so it needs a core build that includes the SDK facade; against an older core the server refuses to start with an explicit message rather than degrading.
 Only two runtime dependencies are declared: the MCP SDK and the core.
 ## Run
 The server speaks stdio JSON-RPC, so it is launched by an MCP client rather than by hand. The configuration path points at the core's own configuration file, for example the `configs/thor_128gb.yaml` that ships with [the core repository](https://github.com/SuperInstance/platos_engine):
@@ -52,7 +52,7 @@ The schemas above are the core's. The server publishes what `PlatoSDK.tool_specs
 The agent identity comes from the server's own configuration (`--agent-id` or `PLATO_MCP_AGENT_ID`) and is placed on the request envelope. A client-supplied `agent_id` is refused with an `invalid_request` error.
 Provenance is assigned by the core, not by the model and not by this server. The server refuses client-supplied `source` and `agent_id`, at the top level of a request and inside a proposal. The writer identity and the source of a committed delta are the core business, and the only write path here is `propose_delta` through the gatekeeper. 
 
-Freshness is different, and the distinction matters. `expected_seq` is not provenance: it is the board sequence the caller read, and only the caller knows it. The core verifies it and rejects a proposal based on a stale sequence, so the server requires it rather than refusing it. A proposal without `expected_seq` is rejected with `invalid_request` before it reaches the core. 
+Freshness is different, and the distinction matters. `expected_seq` is not provenance: it is the board sequence the caller read, and only the caller knows it. The core verifies it and rejects a proposal based on a stale sequence, so the server requires it rather than refusing it. A proposal without `expected_seq` is rejected by the core, which answers `validation_rejected` and carries the sequence a client needs to rebuild the proposal. This server does not refuse it first: a refusal of its own would carry a different code and no sequence, and a client would have two vocabularies for one fact.
 
 A proposal may be given flat, as `op`, `key`, `value`, and `expected_seq` at the top level, or nested under a `proposal` key. The core accepts both.
 ## Errors
@@ -68,7 +68,7 @@ A failed tool call returns an MCP error result whose content is JSON. The payloa
   }
 }
 ```
-- `code` is the core's error code: `invalid_request`, `session_not_found`, `stale_seq`, `conflict`, `validation_rejected`, `route_unavailable`, `inference_failed`, `transport_failed`, `not_found`, `unsupported_version`, or `internal`.
+- `code` is the core's error code: `invalid_request`, `session_not_found`, `stale_seq`, `conflict`, `idempotency_conflict`, `validation_rejected`, `persistence_failed`, `commit_indeterminate`, `commit_unpublished`, `route_unavailable`, `inference_failed`, `transport_failed`, `not_found`, `unsupported_version`, or `internal`.
 - `retryable` is the core's retryability: `retryable` or `terminal`. It tells the client whether another attempt can help.
 - `current_seq` is the board sequence the core considers current, which is what a stale write needs in order to be rebuilt.
 - `details` carries whatever structured context the core attached.

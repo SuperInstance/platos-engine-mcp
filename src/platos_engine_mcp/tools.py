@@ -26,9 +26,9 @@ ASSIGNED_PROVENANCE_KEYS = frozenset({"source", "agent_id"})
 
 #: The freshness declaration a client must supply: the board sequence it read.
 #: The core verifies it and rejects the proposal if the board has advanced.
-#: The server never invents it, because only the reader knows it.
-FRESHNESS_KEY = "expected_seq"
-
+#: The server never invents it, because only the reader knows it, and it does
+#: not refuse it either: the core owns that rule, and it answers with the
+#: sequence a client needs to rebuild the proposal.
 #: The operation that carries a client-authored proposal.
 PROPOSE_OP = "propose_delta"
 
@@ -173,13 +173,18 @@ def build_payload(spec: dict[str, Any], arguments: dict[str, Any]) -> dict[str, 
 
 
 def _guard_proposal(spec: dict[str, Any], payload: dict[str, Any]) -> None:
-    """Refuse forged provenance and require the freshness declaration.
+    """Refuse forged provenance.
 
     A proposal may be nested under a "proposal" key or carried directly in
     the payload, so both shapes are checked. The source and the writer
-    identity are assigned by the core and must not be supplied. The freshness
-    declaration must be supplied, because the core rejects a proposal that
-    does not say which board sequence it was based on.
+    identity are assigned by the core and must not be supplied.
+
+    The freshness declaration is deliberately not checked here. The core
+    refuses a proposal that does not say which board sequence it was based on,
+    and it answers "validation_rejected" with the sequence a client needs to
+    rebuild the proposal. A refusal of this server's own would carry a
+    different code and no sequence, and a client would then have two
+    vocabularies for one fact.
     """
     op = spec.get("op") or spec["name"]
     if op != PROPOSE_OP:
@@ -194,12 +199,6 @@ def _guard_proposal(spec: dict[str, Any], payload: dict[str, Any]) -> None:
                 f"and the writer identity: {', '.join(offending)}",
                 details={"refused": offending},
             )
-    if not any(FRESHNESS_KEY in body for body in bodies):
-        raise _invalid_request(
-            "a proposal must declare the board sequence it was based on; "
-            f"'{FRESHNESS_KEY}' is required",
-            details={"required": FRESHNESS_KEY},
-        )
 
 
 def _unwrap(envelope: Any) -> dict[str, Any]:
