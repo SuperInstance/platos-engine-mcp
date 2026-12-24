@@ -158,12 +158,17 @@ def build_payload(spec: dict[str, Any], arguments: dict[str, Any]) -> dict[str, 
             details={"unknown": unknown},
         )
 
+    # The guard reads the arguments as the client sent them, before the
+    # nested proposal is flattened into the payload. Guarding the flattened
+    # payload could not see a nested proposal at all, because the flattening
+    # had already dropped it.
+    _guard_proposal(spec, arguments)
+
     payload = {key: value for key, value in arguments.items() if key in properties}
     if spec["name"] == PROPOSE_OP:
         nested = arguments.get("proposal")
         if isinstance(nested, dict):
             payload.update({key: value for key, value in nested.items() if key in properties})
-    _guard_proposal(spec, payload)
     return payload
 
 

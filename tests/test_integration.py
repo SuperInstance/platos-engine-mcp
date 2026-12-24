@@ -143,3 +143,32 @@ async def test_the_state_and_diff_tools_read_the_core_board() -> None:
     diff = await call_tool(sdk, "read_diff", {}, identity=IDENTITY)
     assert diff["seq"] == 0
     assert diff["complete"] is True
+
+
+async def test_a_nested_proposal_carrying_provenance_is_refused_before_the_core() -> None:
+    """The nested spelling refused provenance only by accident.
+
+    The server's own stub lists the source and the writer identity among
+    the schema properties, so the nested proposal survived the filter and the
+    guard saw it. The core's real schema does not list them, so against the
+    real core the nested provenance was dropped silently and the proposal
+    committed. The guard now reads the arguments as the client sent them.
+    """
+    sdk, board = make_sdk()
+    with pytest.raises(ToolError) as excinfo:
+        await call_tool(
+            sdk,
+            "propose_delta",
+            {
+                "proposal": {
+                    "op": "set_fact",
+                    "key": "k",
+                    "value": 1,
+                    "expected_seq": 0,
+                    "source": "cloud",
+                }
+            },
+            identity=IDENTITY,
+        )
+    assert excinfo.value.payload()["error"]["details"]["refused"] == ["source"]
+    assert board.facts == {}
