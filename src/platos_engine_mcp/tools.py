@@ -20,9 +20,14 @@ from typing import Any
 
 from .protocol import build_envelope
 
-#: Fields that carry provenance. The core assigns provenance, writer identity,
-#: and freshness; a client may never supply them.
-PROVENANCE_KEYS = frozenset({"source", "agent_id", "expected_seq"})
+#: Fields that carry provenance. The core assigns the source and the writer
+#: identity; a client may never supply them.
+ASSIGNED_PROVENANCE_KEYS = frozenset({"source", "agent_id"})
+
+#: The freshness declaration a client must supply: the board sequence it read.
+#: The core verifies it and rejects the proposal if the board has advanced.
+#: The server never invents it, because only the reader knows it.
+FRESHNESS_KEY = "expected_seq"
 
 #: The operation that carries a client-authored proposal.
 PROPOSE_OP = "propose_delta"
@@ -133,16 +138,20 @@ def build_payload(spec: dict[str, Any], arguments: dict[str, Any]) -> dict[str, 
     if not isinstance(arguments, dict):
         raise _invalid_request("tool arguments must be an object")
 
-    provenance = sorted(set(arguments) & PROVENANCE_KEYS)
+    provenance = sorted(set(arguments) & ASSIGNED_PROVENANCE_KEYS)
     if provenance:
         raise _invalid_request(
-            "the core assigns provenance, writer identity, and freshness; "
+            "the core assigns the source and the writer identity; "
             f"the server refuses client-supplied field(s): {', '.join(provenance)}",
             details={"refused": provenance},
         )
 
     properties = spec.get("inputSchema", {}).get("properties") or {}
-    unknown = sorted(set(arguments) - set(properties))
+    allowed = set(properties)
+    if spec["name"] == PROPOSE_OP:
+        # A proposal may be given flat or nested under a "proposal" key.
+        allowed.add("proposal")
+    unknown = sorted(set(arguments) - allowed)
     if unknown:
         raise _invalid_request(
             f"unknown argument(s) for tool {spec['name']!r}: {', '.join(unknown)}",
@@ -150,24 +159,41 @@ def build_payload(spec: dict[str, Any], arguments: dict[str, Any]) -> dict[str, 
         )
 
     payload = {key: value for key, value in arguments.items() if key in properties}
+    if spec["name"] == PROPOSE_OP:
+        nested = arguments.get("proposal")
+        if isinstance(nested, dict):
+            payload.update({key: value for key, value in nested.items() if key in properties})
     _guard_proposal(spec, payload)
     return payload
 
 
 def _guard_proposal(spec: dict[str, Any], payload: dict[str, Any]) -> None:
-    """Refuse provenance inside a client-authored proposal."""
+    """Refuse forged provenance and require the freshness declaration.
+
+    A proposal may be nested under a "proposal" key or carried directly in
+    the payload, so both shapes are checked. The source and the writer
+    identity are assigned by the core and must not be supplied. The freshness
+    declaration must be supplied, because the core rejects a proposal that
+    does not say which board sequence it was based on.
+    """
     op = spec.get("op") or spec["name"]
     if op != PROPOSE_OP:
         return
-    proposal = payload.get("proposal")
-    if not isinstance(proposal, dict):
-        return
-    offending = sorted(set(proposal) & PROVENANCE_KEYS)
-    if offending:
+    nested = payload.get("proposal")
+    bodies = [body for body in (nested, payload) if isinstance(body, dict)]
+    for body in bodies:
+        offending = sorted(set(body) & ASSIGNED_PROVENANCE_KEYS)
+        if offending:
+            raise _invalid_request(
+                "a proposal may not carry provenance; the core assigns the source "
+                f"and the writer identity: {', '.join(offending)}",
+                details={"refused": offending},
+            )
+    if not any(FRESHNESS_KEY in body for body in bodies):
         raise _invalid_request(
-            "a proposal may not carry provenance; the core assigns source, "
-            f"writer identity, and freshness: {', '.join(offending)}",
-            details={"refused": offending},
+            "a proposal must declare the board sequence it was based on; "
+            f"'{FRESHNESS_KEY}' is required",
+            details={"required": FRESHNESS_KEY},
         )
 
 

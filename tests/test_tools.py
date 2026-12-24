@@ -65,6 +65,7 @@ async def test_propose_delta_forwards_the_proposal() -> None:
         "value": 1,
         "confidence": 0.9,
         "evidence_ref": "turn-0001",
+        "expected_seq": 0,
     }
 
     result = await call_tool(sdk, "propose_delta", {"proposal": proposal}, identity=IDENTITY)
@@ -125,7 +126,7 @@ async def test_a_rejected_proposal_is_reported_as_a_tool_error() -> None:
         await call_tool(
             sdk,
             "propose_delta",
-            {"proposal": {"op": "nope", "key": "k", "value": 1}},
+            {"proposal": {"op": "nope", "key": "k", "value": 1, "expected_seq": 0}},
             identity=IDENTITY,
         )
 
@@ -153,7 +154,7 @@ async def test_a_client_cannot_supply_the_agent_identity() -> None:
     assert sdk.calls == []
 
 
-@pytest.mark.parametrize("field", ["source", "expected_seq"])
+@pytest.mark.parametrize("field", ["source", "agent_id"])
 async def test_a_client_cannot_supply_provenance(field: str) -> None:
     sdk = StubSDK()
 
@@ -224,3 +225,34 @@ def test_the_payload_only_carries_declared_properties() -> None:
     payload = build_payload(spec, {"turn_id": "turn-0001"})
 
     assert payload == {"turn_id": "turn-0001"}
+
+
+async def test_a_proposal_must_declare_the_sequence_it_was_based_on() -> None:
+    sdk = StubSDK()
+
+    with pytest.raises(ToolError) as excinfo:
+        await call_tool(
+            sdk,
+            "propose_delta",
+            {"proposal": {"op": "record_fact", "key": "k", "value": 1}},
+            identity=IDENTITY,
+        )
+
+    error = excinfo.value.payload()["error"]
+    assert error["code"] == "invalid_request"
+    assert error["details"]["required"] == "expected_seq"
+    assert sdk.calls == []
+
+
+async def test_a_proposal_may_carry_the_sequence_it_was_based_on() -> None:
+    sdk = StubSDK()
+
+    result = await call_tool(
+        sdk,
+        "propose_delta",
+        {"proposal": {"op": "record_fact", "key": "k", "value": 1, "expected_seq": 3}},
+        identity=IDENTITY,
+    )
+
+    assert result is not None
+    assert sdk.calls
