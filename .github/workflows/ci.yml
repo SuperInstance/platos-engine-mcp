@@ -58,3 +58,22 @@ jobs:
         run: |
           python -c "import platos_engine_mcp.server, platos_engine_mcp.tools"
           python -m platos_engine_mcp.server --help > /dev/null
+      - name: Build the wheel
+        if: matrix.python-version == '3.12'
+        run: python -m build
+      - name: The wheel carries the package data
+        if: matrix.python-version == '3.12'
+        run: |
+          set -euo pipefail
+          wheel=$(ls dist/*.whl | head -n 1)
+          if ! unzip -l "$wheel" | grep -q 'platos_engine_mcp/stub_specs.json'; then
+            echo "::error::the wheel does not carry stub_specs.json; the stub's fallback would be missing from an installed package"
+            exit 1
+          fi
+          echo "the wheel carries the stub's fallback specifications"
+      - name: Smoke-test the built wheel outside the checkout
+        if: matrix.python-version == '3.12'
+        run: |
+          python -m pip install --target /tmp/platos-mcp-wheel-smoke dist/*.whl
+          cd /tmp
+          PYTHONPATH=/tmp/platos-mcp-wheel-smoke python -c "import platos_engine_mcp.server, platos_engine_mcp.tools; print('the built wheel imports')"
