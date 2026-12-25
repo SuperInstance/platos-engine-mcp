@@ -86,6 +86,7 @@ Concretely:
 python3 -m pip install -e ".[dev]"
 python3 -m ruff check .
 python3 -m ruff format --check .
+python3 -m mypy
 python3 -m pytest -q
 ```
 The tests need no services. CI runs the same commands on Python 3.11 and 3.12.
