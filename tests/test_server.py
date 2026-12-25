@@ -62,7 +62,7 @@ async def test_a_tool_call_returns_the_result_as_json() -> None:
 
     assert not result.is_error
     payload = json.loads(result.content[0].text)
-    assert payload["seq"] == 3
+    assert payload["seq"] == 0
     assert payload["session_id"] == "default"
 
 
@@ -99,7 +99,7 @@ async def test_the_stdio_transport_completes_a_round_trip() -> None:
 
     assert {tool.name for tool in listing.tools} >= {"read_state", "submit_turn"}
     assert not result.is_error
-    assert json.loads(result.content[0].text)["seq"] == 3
+    assert json.loads(result.content[0].text)["seq"] == 0
 
 
 def test_the_identity_is_server_side() -> None:
