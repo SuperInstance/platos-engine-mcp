@@ -291,11 +291,15 @@ class StubSDK:
         The core refuses such a proposal and answers "validation_rejected".
         The stub mirrors the core, so a test that runs against the stub sees
         the same answer as one that runs against the core.
+
+        A null sequence is a missing sequence. The core reads a null sequence
+        as no sequence at all, and refuses the proposal, so the stub refuses
+        it too.
         """
         proposal = envelope.payload.get("proposal")
         if not isinstance(proposal, dict):
             proposal = envelope.payload
-        if "expected_seq" in proposal:
+        if proposal.get("expected_seq") is not None:
             return None
         return self._error(
             envelope,

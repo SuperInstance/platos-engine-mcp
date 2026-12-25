@@ -13,7 +13,7 @@ git clone https://github.com/SuperInstance/platos-engine-mcp.git
 cd platos-engine-mcp
 python3 -m pip install -e ".[dev]"
 ```
-The core is consumed from GitHub (`platos-engine @ git+https://github.com/SuperInstance/platos_engine.git`) because it is not published on PyPI yet. The dependency is pinned to a commit, `63b855c`, so the core cannot change underneath this server without a pull request here. This server calls `platos_engine.sdk.PlatoSDK`, so it needs a core build that includes the SDK facade; against an older core the server refuses to start with an explicit message rather than degrading.
+The core is consumed from GitHub (`platos-engine @ git+https://github.com/SuperInstance/platos_engine.git`) because it is not published on PyPI yet. The dependency is pinned to a commit, `7eac1f`, so the core cannot change underneath this server without a pull request here. This server calls `platos_engine.sdk.PlatoSDK`, so it needs a core build that includes the SDK facade; against an older core the server refuses to start with an explicit message rather than degrading.
 Only two runtime dependencies are declared: the MCP SDK and the core.
 ## Run
 The server speaks stdio JSON-RPC, so it is launched by an MCP client rather than by hand. The configuration path points at the core's own configuration file, for example the `configs/thor_128gb.yaml` that ships with [the core repository](https://github.com/SuperInstance/platos_engine):
@@ -76,7 +76,7 @@ Errors are never replaced with free text. A rejected proposal is reported as a t
 ## Evidence boundary
 **This server exposes deterministic Python behavior of the core: JSON-RPC framing, the tool surface, the argument rules, the identity rules, and the error mapping. It is not evidence of any live model request, cloud call, cache hit, latency measurement, or hardware validation.**
 Concretely:
-- The test suite runs against an in-process stub of the core SDK. No test contacts a model server, a cloud provider, a container, or the network.
+- The test suite runs against an in-process stub of the core SDK, and the conformance suite runs against the real core in the same process, checked against the corpus the core ships. No test contacts a model server, a cloud provider, a container, or the network.
 - The stubbed demo (`platos-engine-mcp-demo`, or `python -m platos_engine_mcp.demo`) exercises the real stdio transport against deterministic stub responses. It proves transport behavior, not engine behavior.
 - No latency, throughput, memory-residency, token-throughput, or cache-reuse measurement has been recorded, and none is claimed.
 - A successful `submit_turn` over a real core means the engine accepted a turn. It does not mean a model was reached, a proposal was committed, or an answer was produced.

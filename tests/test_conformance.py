@@ -7,26 +7,33 @@ core, so it runs the corpus through its own path and checks the answer.
 A disagreement between the two repositories is invisible to either one's own
 tests, because each of them talks to the core and never to the other. This is
 the test that sees it.
+
+
+The core is a hard dependency of this repository, so it is imported rather
+than skipped: a suite that quietly checks nothing is the failure this
+repository's tests exist to catch.
 """
 
 from __future__ import annotations
 
 import pytest
-
-pytest.importorskip("platos_engine.sdk", reason="the core SDK is not installed")
-
-from platos_engine.conformance import cases, check, from_tool_result  # noqa: E402
-from platos_engine.engine import Engine  # noqa: E402
-from platos_engine.gatekeeper import Gatekeeper  # noqa: E402
-from platos_engine.router import (  # noqa: E402
+from platos_engine.conformance import (
+    cases,
+    check,
+    from_tool_result,
+    gatekeeper_options,
+)
+from platos_engine.engine import Engine
+from platos_engine.gatekeeper import Gatekeeper
+from platos_engine.router import (
     RouteAction,
     RouterAssessment,
     RoutingDecision,
 )
-from platos_engine.sdk import PlatoSDK  # noqa: E402
-from platos_engine.state import Blackboard, MissionFrame  # noqa: E402
+from platos_engine.sdk import PlatoSDK
+from platos_engine.state import Blackboard, MissionFrame
 
-from platos_engine_mcp.tools import ToolError, call_tool  # noqa: E402
+from platos_engine_mcp.tools import ToolError, call_tool
 
 IDENTITY = "peer-1"
 
@@ -55,12 +62,12 @@ class _Responder:
         return f"answer at seq {board.seq}"
 
 
-def make_sdk() -> PlatoSDK:
-    """Return an SDK over a fresh board."""
+def make_sdk(entry: dict) -> PlatoSDK:
+    """Return an SDK over a fresh board, with the configuration the case states."""
     board = Blackboard(mission=MissionFrame(goal="conformance"))
     engine = Engine(
         board=board,
-        gatekeeper=Gatekeeper(),
+        gatekeeper=Gatekeeper(**gatekeeper_options(entry)),
         router=_Router(),
         responder=_Responder(),
     )
@@ -69,7 +76,7 @@ def make_sdk() -> PlatoSDK:
 
 async def _run(entry: dict) -> list[dict]:
     """Run one corpus case through this server and normalize the answers."""
-    sdk = make_sdk()
+    sdk = make_sdk(entry)
     for step in entry.get("prelude", []):
         await call_tool(sdk, step["op"], step.get("arguments", {}), identity=IDENTITY)
     count = int((entry.get("expect", {}).get("repeat") or {}).get("count", 1))

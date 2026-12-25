@@ -4,7 +4,7 @@ Rules for any agent or contributor modifying **Plato's Engine MCP**:
 
 1. **The core owns the contract.** Tool names, descriptions, and JSON Schemas come from `PlatoSDK.tool_specs()`. Never re-derive them, never hand-write a schema, and never add a tool that the core does not implement.
 2. **Preserve the one-writer rule.** This server adds no write path. The only way to change state is the core's `propose_delta`, which the `Gatekeeper` validates and commits. A tool must never mutate the board, the gatekeeper, or a snapshot directly.
-3. **Provenance is not the model's to assign.** The core sets the source, the writer identity, and the freshness check. Refuse client-supplied `source`, `agent_id`, and `expected_seq`, and refuse them inside a proposal.
+3. **Provenance is not the model's to assign.** The core sets the source and the writer identity. Refuse client-supplied `source` and `agent_id`, at the top level and inside a proposal. Freshness is not provenance: `expected_seq` is the board sequence the client read, so the client supplies it and the core verifies it. Do not refuse it here, and do not invent it.
 4. **The identity is the server's.** `agent_id` comes from the server's own configuration. A client-supplied identity is an `invalid_request`, not an override.
 5. **Never swallow an error.** The core's wire error keeps its `code`, its `retryability`, its `message`, and its `current_seq` in the MCP error payload. Do not replace a failure with free text, and do not retry on the client's behalf.
 6. **Keep the dependency boundary.** The `mcp` package belongs in `server.py` and nowhere else. The core must not gain an MCP dependency, and this repository must not grow a dependency graph the core does not need.

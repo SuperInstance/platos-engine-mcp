@@ -242,6 +242,29 @@ async def test_a_proposal_must_declare_the_sequence_it_was_based_on() -> None:
     # The core owns this rule, and it answers "validation_rejected".
     assert error["code"] == "validation_rejected"
     assert error["details"]["reason"] == "freshness_required"
+
+
+async def test_a_proposal_with_a_null_sequence_is_refused_as_the_core_refuses_it() -> None:
+    """A null sequence is a missing sequence.
+
+    The core reads a null sequence as no sequence, and refuses the proposal
+    with "validation_rejected". The stub refuses it for the same reason, so a
+    test that runs against the stub sees the answer the corpus states for the
+    real core.
+    """
+    sdk = StubSDK()
+
+    with pytest.raises(ToolError) as excinfo:
+        await call_tool(
+            sdk,
+            "propose_delta",
+            {"proposal": {"op": "record_fact", "key": "k", "value": 1, "expected_seq": None}},
+            identity=IDENTITY,
+        )
+
+    error = excinfo.value.payload()["error"]
+    assert error["code"] == "validation_rejected"
+    assert error["details"]["reason"] == "freshness_required"
     assert len(sdk.calls) == 1
 
 

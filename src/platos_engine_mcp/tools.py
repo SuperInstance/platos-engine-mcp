@@ -9,8 +9,12 @@ retryability, or the board sequence number.
 Two rules are enforced here rather than in the transport:
 
 * The agent identity comes from the server, never from a client argument.
-* Provenance (source, writer identity, and freshness) is assigned by the core,
+* Provenance (the source and the writer identity) is assigned by the core,
   so a client cannot supply it.
+
+Freshness is not provenance. `expected_seq` is the board sequence the client
+read, and only the client knows it. The core verifies it and answers for it,
+so this server neither invents it nor refuses it.
 """
 
 from __future__ import annotations
@@ -24,11 +28,6 @@ from .protocol import build_envelope
 #: identity; a client may never supply them.
 ASSIGNED_PROVENANCE_KEYS = frozenset({"source", "agent_id"})
 
-#: The freshness declaration a client must supply: the board sequence it read.
-#: The core verifies it and rejects the proposal if the board has advanced.
-#: The server never invents it, because only the reader knows it, and it does
-#: not refuse it either: the core owns that rule, and it answers with the
-#: sequence a client needs to rebuild the proposal.
 #: The operation that carries a client-authored proposal.
 PROPOSE_OP = "propose_delta"
 
