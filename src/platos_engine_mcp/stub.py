@@ -12,8 +12,10 @@ models. The shapes are the same.
 
 from __future__ import annotations
 
+import json
 from copy import deepcopy
 from dataclasses import dataclass, field
+from importlib import resources
 from typing import Any
 
 from .protocol import PROTOCOL_VERSION, protocol_version
@@ -98,77 +100,16 @@ class ReadTurnResponse:
     final_seq: int = 0
 
 
-TOOL_SPECS: list[dict[str, Any]] = [
-    {
-        "name": "submit_turn",
-        "description": "Submit one user turn to the engine and return the turn handle.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "text": {"type": "string", "description": "The user turn to submit."},
-                "idempotency_key": {
-                    "type": "string",
-                    "description": "Optional key that makes a repeated submission idempotent.",
-                },
-            },
-            "required": ["text"],
-            "additionalProperties": False,
-        },
-    },
-    {
-        "name": "read_state",
-        "description": "Read the authoritative blackboard state for the session.",
-        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
-    },
-    {
-        "name": "read_diff",
-        "description": "Read the bounded state projection and recent committed deltas.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "max_items_per_section": {"type": "integer", "minimum": 0},
-                "max_recent_deltas": {"type": "integer", "minimum": 0},
-                "max_chars": {"type": "integer", "minimum": 128},
-            },
-            "additionalProperties": False,
-        },
-    },
-    {
-        "name": "propose_delta",
-        "description": (
-            "Propose one structured delta for the gatekeeper to validate and commit. "
-            "Provenance is assigned by the core."
-        ),
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "proposal": {
-                    "type": "object",
-                    "properties": {
-                        "op": {"type": "string"},
-                        "key": {"type": "string"},
-                        "value": {},
-                        "confidence": {"type": "number"},
-                        "evidence_ref": {"type": "string"},
-                    },
-                    "additionalProperties": False,
-                }
-            },
-            "required": ["proposal"],
-            "additionalProperties": False,
-        },
-    },
-    {
-        "name": "read_turn",
-        "description": "Read the status, answer, and committed deltas of one turn.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {"turn_id": {"type": "string"}},
-            "required": ["turn_id"],
-            "additionalProperties": False,
-        },
-    },
-]
+def fallback_tool_specs() -> list[dict[str, Any]]:
+    """Return the specifications generated from the core when it was released.
+
+    The file is written by ``tools/generate_stub_specs.py`` and held against
+    the core by the test suite, so the fallback cannot drift from the
+    contract without a build going red.
+    """
+    text = resources.files(__package__).joinpath("stub_specs.json").read_text(encoding="utf-8")
+    return json.loads(text)
+
 
 _RESULTS: dict[str, dict[str, Any]] = {
     "submit_turn": {
@@ -246,17 +187,18 @@ class StubSDK:
         self.calls: list[StubEnvelope] = []
 
     def tool_specs(self) -> list[dict[str, Any]]:
-        """Return the core's tool specifications, or this stub's own copy.
+        """Return the core's tool specifications, or the ones generated from it.
 
         The stub stands in for the core. When the core is installed, the stub
-        publishes the core's own specifications, so a client learns one
-        contract rather than two, and the stub's schemas cannot drift from
-        the core's.
+        publishes the core's own specifications. When it is not, it publishes
+        the specifications generated from the core at release time, which the
+        test suite holds against the core. Either way a client learns the
+        core's contract, never a copy of it that was written by hand.
         """
         specs = core_tool_specs()
         if specs is not None:
             return deepcopy(specs)
-        return deepcopy(TOOL_SPECS)
+        return fallback_tool_specs()
 
     async def dispatch(self, envelope: StubEnvelope) -> StubEnvelope:
         self.calls.append(envelope)
