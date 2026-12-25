@@ -13,7 +13,7 @@ git clone https://github.com/SuperInstance/platos-engine-mcp.git
 cd platos-engine-mcp
 python3 -m pip install -e ".[dev]"
 ```
-The core is consumed from GitHub (`platos-engine @ git+https://github.com/SuperInstance/platos_engine.git`) because it is not published on PyPI yet. The dependency is pinned to a commit, `79af5f3`, so the core cannot change underneath this server without a pull request here. This server calls `platos_engine.sdk.PlatoSDK`, so it needs a core build that includes the SDK facade; against an older core the server refuses to start with an explicit message rather than degrading.
+The core is consumed from PyPI (`platos-engine==0.2.0`). The version is exact, so the core cannot change underneath this server without a pull request here, and a released version is immutable where a commit can move. This server calls `platos_engine.sdk.PlatoSDK`, so it needs a core build that includes the SDK facade; against an older core the server refuses to start with an explicit message rather than degrading.
 Only two runtime dependencies are declared: the MCP SDK and the core.
 ## Run
 The server speaks stdio JSON-RPC, so it is launched by an MCP client rather than by hand. The configuration path points at the core's own configuration file, for example the `configs/thor_128gb.yaml` that ships with [the core repository](https://github.com/SuperInstance/platos_engine):
