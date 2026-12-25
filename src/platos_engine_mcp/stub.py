@@ -215,6 +215,19 @@ _RESULTS: dict[str, dict[str, Any]] = {
 }
 
 
+def core_tool_specs() -> list[dict[str, Any]] | None:
+    """Return the core's tool specifications, or None when it is not installed.
+
+    The core owns the contract. A stand-in that publishes a hand-written copy
+    of it teaches a client something the core does not say.
+    """
+    try:
+        from platos_engine.sdk import core_tool_specs as specs
+    except Exception:  # pragma: no cover - depends on the installed core
+        return None
+    return specs()
+
+
 class StubSDK:
     """A stub of the core's `PlatoSDK` facade.
 
@@ -233,6 +246,16 @@ class StubSDK:
         self.calls: list[StubEnvelope] = []
 
     def tool_specs(self) -> list[dict[str, Any]]:
+        """Return the core's tool specifications, or this stub's own copy.
+
+        The stub stands in for the core. When the core is installed, the stub
+        publishes the core's own specifications, so a client learns one
+        contract rather than two, and the stub's schemas cannot drift from
+        the core's.
+        """
+        specs = core_tool_specs()
+        if specs is not None:
+            return deepcopy(specs)
         return deepcopy(TOOL_SPECS)
 
     async def dispatch(self, envelope: StubEnvelope) -> StubEnvelope:
@@ -265,6 +288,10 @@ class StubSDK:
                     message=f"unknown operation: {op!r}",
                 ),
             )
+        if op == "propose_delta":
+            refusal = self._missing_freshness(envelope)
+            if refusal is not None:
+                return refusal
         error = self.errors.get(op)
         if error is not None:
             return self._error(envelope, error)
@@ -279,6 +306,35 @@ class StubSDK:
             agent_id=envelope.agent_id,
             causation_id=envelope.causation_id,
             payload=deepcopy(payload),
+        )
+
+    def _missing_freshness(self, envelope: StubEnvelope) -> StubEnvelope | None:
+        """Refuse a proposal that does not declare the sequence it was based on.
+
+        The core refuses such a proposal and answers "validation_rejected".
+        The stub mirrors the core, so a test that runs against the stub sees
+        the same answer as one that runs against the core.
+
+        A null sequence is a missing sequence. The core reads a null sequence
+        as no sequence at all, and refuses the proposal, so the stub refuses
+        it too.
+        """
+        proposal = envelope.payload.get("proposal")
+        if not isinstance(proposal, dict):
+            proposal = envelope.payload
+        if proposal.get("expected_seq") is not None:
+            return None
+        return self._error(
+            envelope,
+            StubWireError(
+                code="validation_rejected",
+                retryable="terminal",
+                message=(
+                    "Rejected delta: expected_seq is required, so freshness is enforced "
+                    "rather than assumed."
+                ),
+                details={"reason": "freshness_required"},
+            ),
         )
 
     async def submit_turn(
