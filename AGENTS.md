@@ -2,7 +2,7 @@
 
 Rules for any agent or contributor modifying **Plato's Engine MCP**:
 
-1. **The core owns the contract.** Tool names, descriptions, and JSON Schemas come from `PlatoSDK.tool_specs()`. Never re-derive them, never hand-write a schema, and never add a tool that the core does not implement.
+1. **The core owns the contract.** Tool names, descriptions, and JSON Schemas come from `PlatoSDK.tool_specs()`. Never re-derive them, never hand-write a schema, and never add a tool that the core does not implement. The stub publishes the core's own specifications when the core is installed, and its own copy only when it is not.
 2. **Preserve the one-writer rule.** This server adds no write path. The only way to change state is the core's `propose_delta`, which the `Gatekeeper` validates and commits. A tool must never mutate the board, the gatekeeper, or a snapshot directly.
 3. **Provenance is not the model's to assign.** The core sets the source and the writer identity. Refuse client-supplied `source` and `agent_id`, at the top level and inside a proposal. Freshness is not provenance: `expected_seq` is the board sequence the client read, so the client supplies it and the core verifies it. Do not refuse it here, and do not invent it.
 4. **The identity is the server's.** `agent_id` comes from the server's own configuration. A client-supplied identity is an `invalid_request`, not an override.

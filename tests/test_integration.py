@@ -1,25 +1,23 @@
 """Integration tests against the real Plato's Engine SDK.
 
-These run only when the core package is importable and provides the SDK
-facade. They are the tests that catch a disagreement between the two
-repositories, which unit tests against a stub cannot.
+These are the tests that catch a disagreement between the two repositories,
+which unit tests against a stub cannot. The core is a hard dependency of this
+repository, so it is imported rather than skipped: a suite that quietly
+checks nothing is the failure these tests exist to catch.
 """
 
 from __future__ import annotations
 
 import pytest
-
-sdk_module = pytest.importorskip("platos_engine.sdk", reason="the core SDK is not installed")
-
-from platos_engine.engine import Engine  # noqa: E402
-from platos_engine.gatekeeper import Gatekeeper  # noqa: E402
-from platos_engine.router import (  # noqa: E402
+from platos_engine.engine import Engine
+from platos_engine.gatekeeper import Gatekeeper
+from platos_engine.router import (
     RouteAction,
     RouterAssessment,
     RoutingDecision,
 )
-from platos_engine.sdk import PlatoSDK  # noqa: E402
-from platos_engine.state import Blackboard, MissionFrame  # noqa: E402
+from platos_engine.sdk import PlatoSDK
+from platos_engine.state import Blackboard, MissionFrame
 
 from platos_engine_mcp.tools import ToolError, call_tool  # noqa: E402
 

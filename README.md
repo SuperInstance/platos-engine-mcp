@@ -13,7 +13,7 @@ git clone https://github.com/SuperInstance/platos-engine-mcp.git
 cd platos-engine-mcp
 python3 -m pip install -e ".[dev]"
 ```
-The core is consumed from GitHub (`platos-engine @ git+https://github.com/SuperInstance/platos_engine.git`) because it is not published on PyPI yet. The dependency is pinned to a commit, `7eac1f`, so the core cannot change underneath this server without a pull request here. This server calls `platos_engine.sdk.PlatoSDK`, so it needs a core build that includes the SDK facade; against an older core the server refuses to start with an explicit message rather than degrading.
+The core is consumed from GitHub (`platos-engine @ git+https://github.com/SuperInstance/platos_engine.git`) because it is not published on PyPI yet. The dependency is pinned to a commit, `79af5f3`, so the core cannot change underneath this server without a pull request here. This server calls `platos_engine.sdk.PlatoSDK`, so it needs a core build that includes the SDK facade; against an older core the server refuses to start with an explicit message rather than degrading.
 Only two runtime dependencies are declared: the MCP SDK and the core.
 ## Run
 The server speaks stdio JSON-RPC, so it is launched by an MCP client rather than by hand. The configuration path points at the core's own configuration file, for example the `configs/thor_128gb.yaml` that ships with [the core repository](https://github.com/SuperInstance/platos_engine):
@@ -47,7 +47,7 @@ Everything the server writes to stdout is protocol traffic. Diagnostics belong o
 | `read_diff` | Read the bounded state projection and recent committed deltas. | `max_items_per_section`, `max_recent_deltas`, `max_chars` |
 | `propose_delta` | Propose one structured delta for the gatekeeper to validate and commit. | `op`, `key`, `value`, `expected_seq` (required), `confidence`, `evidence_ref` |
 | `read_turn` | Read the status, answer, and committed deltas of one turn. | `turn_id` (required) |
-The schemas above are the core's. The server publishes what `PlatoSDK.tool_specs()` returns and forwards to the operation table the core's `dispatch` implements, so the contract has exactly one owner.
+The schemas above are the core's. The server publishes what `PlatoSDK.tool_specs()` returns and forwards to the operation table the core's `dispatch` implements, so the contract has exactly one owner. The offline demo runs against a stub of the core, and the stub publishes the core's own specifications when the core is installed, so a client that reads the demo's tool list learns the same contract as one that reads this server's.
 ## Identity and provenance
 The agent identity comes from the server's own configuration (`--agent-id` or `PLATO_MCP_AGENT_ID`) and is placed on the request envelope. A client-supplied `agent_id` is refused with an `invalid_request` error.
 Provenance is assigned by the core, not by the model and not by this server. The server refuses client-supplied `source` and `agent_id`, at the top level of a request and inside a proposal. The writer identity and the source of a committed delta are the core business, and the only write path here is `propose_delta` through the gatekeeper. 

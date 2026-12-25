@@ -215,6 +215,19 @@ _RESULTS: dict[str, dict[str, Any]] = {
 }
 
 
+def core_tool_specs() -> list[dict[str, Any]] | None:
+    """Return the core's tool specifications, or None when it is not installed.
+
+    The core owns the contract. A stand-in that publishes a hand-written copy
+    of it teaches a client something the core does not say.
+    """
+    try:
+        from platos_engine.sdk import core_tool_specs as specs
+    except Exception:  # pragma: no cover - depends on the installed core
+        return None
+    return specs()
+
+
 class StubSDK:
     """A stub of the core's `PlatoSDK` facade.
 
@@ -233,6 +246,16 @@ class StubSDK:
         self.calls: list[StubEnvelope] = []
 
     def tool_specs(self) -> list[dict[str, Any]]:
+        """Return the core's tool specifications, or this stub's own copy.
+
+        The stub stands in for the core. When the core is installed, the stub
+        publishes the core's own specifications, so a client learns one
+        contract rather than two, and the stub's schemas cannot drift from
+        the core's.
+        """
+        specs = core_tool_specs()
+        if specs is not None:
+            return deepcopy(specs)
         return deepcopy(TOOL_SPECS)
 
     async def dispatch(self, envelope: StubEnvelope) -> StubEnvelope:
