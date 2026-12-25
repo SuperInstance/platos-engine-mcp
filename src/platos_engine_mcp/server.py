@@ -21,6 +21,7 @@ import asyncio
 import json
 import os
 import sys
+from pathlib import Path
 from typing import Any
 
 import mcp.types as types
@@ -82,7 +83,7 @@ def _to_tool(spec: dict[str, Any]) -> types.Tool:
     return types.Tool(
         name=spec["name"],
         description=spec["description"],
-        inputSchema=spec["inputSchema"],
+        input_schema=spec["inputSchema"],
     )
 
 
@@ -118,7 +119,7 @@ def create_server(
             payload = exc.payload()
             return types.CallToolResult(
                 content=[types.TextContent(type="text", text=_dumps(payload))],
-                isError=True,
+                is_error=True,
             )
         return types.CallToolResult(
             content=[types.TextContent(type="text", text=_dumps(result))],
@@ -180,7 +181,7 @@ def build_sdk(
             "includes the SDK facade."
         ) from exc
 
-    config = load_config(config_path)
+    config = load_config(Path(config_path))
     runtime = build_runtime(config, goal=goal)
     sdk = PlatoSDK(
         engine=runtime.engine,

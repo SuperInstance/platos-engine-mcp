@@ -52,6 +52,8 @@ jobs:
         run: python -m ruff check .
       - name: Check formatting
         run: python -m ruff format --check .
+      - name: Check the types
+        run: python -m mypy
       - name: Test the tool surface and the stdio transport
         run: python -m pytest -q
       - name: Smoke-test the package without contacting a model service
