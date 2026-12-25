@@ -34,7 +34,7 @@ async def test_read_state_returns_the_authoritative_snapshot() -> None:
 
     result = await call_tool(sdk, "read_state", {}, identity=IDENTITY)
 
-    assert result["seq"] == 3
+    assert result["seq"] == 0
     assert result["session_id"] == "default"
     assert sdk.calls[-1].op == "read_state"
 
@@ -60,7 +60,7 @@ async def test_read_diff_forwards_its_bounds() -> None:
 async def test_propose_delta_forwards_the_proposal() -> None:
     sdk = StubSDK()
     proposal = {
-        "op": "record_fact",
+        "op": "set_fact",
         "key": "k",
         "value": 1,
         "confidence": 0.9,
@@ -85,7 +85,7 @@ async def test_read_turn_returns_the_turn_outcome() -> None:
     result = await call_tool(sdk, "read_turn", {"turn_id": "turn-0001"}, identity=IDENTITY)
 
     assert result["status"] == "completed"
-    assert result["final_seq"] == 4
+    assert result["final_seq"] == 0
     assert sdk.calls[-1].payload == {"turn_id": "turn-0001"}
 
 
@@ -164,7 +164,7 @@ async def test_a_client_cannot_supply_provenance(field: str) -> None:
         await call_tool(
             sdk,
             "propose_delta",
-            {"proposal": {"op": "record_fact", "key": "k", "value": 1, field: "x"}},
+            {"proposal": {"op": "set_fact", "key": "k", "value": 1, field: "x"}},
             identity=IDENTITY,
         )
 
@@ -236,7 +236,7 @@ async def test_a_proposal_must_declare_the_sequence_it_was_based_on() -> None:
         await call_tool(
             sdk,
             "propose_delta",
-            {"proposal": {"op": "record_fact", "key": "k", "value": 1}},
+            {"proposal": {"op": "set_fact", "key": "k", "value": 1}},
             identity=IDENTITY,
         )
 
@@ -273,7 +273,7 @@ async def test_a_proposal_with_a_null_sequence_is_refused_as_the_core_refuses_it
         await call_tool(
             sdk,
             "propose_delta",
-            {"proposal": {"op": "record_fact", "key": "k", "value": 1, "expected_seq": None}},
+            {"proposal": {"op": "set_fact", "key": "k", "value": 1, "expected_seq": None}},
             identity=IDENTITY,
         )
 
@@ -289,7 +289,7 @@ async def test_a_proposal_may_carry_the_sequence_it_was_based_on() -> None:
     result = await call_tool(
         sdk,
         "propose_delta",
-        {"proposal": {"op": "record_fact", "key": "k", "value": 1, "expected_seq": 3}},
+        {"proposal": {"op": "set_fact", "key": "k", "value": 1, "expected_seq": 0}},
         identity=IDENTITY,
     )
 
