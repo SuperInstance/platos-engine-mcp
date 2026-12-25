@@ -14,10 +14,9 @@ keywords = ["mcp", "model-context-protocol", "agents", "orchestration"]
 dependencies = [
   "mcp>=2.0,<3",
   # The core is not published on PyPI yet, so it is consumed from GitHub.
-  # The server imports it lazily; the transport layer does not need it.
-  # The commit is pinned, so the core cannot change underneath this server
-  # without a pull request here.
-  "platos-engine @ git+https://github.com/SuperInstance/platos_engine.git@79af5f35469365cc0584db19a525811d66a04b4a",
+  # The core is published on PyPI. The version is exact, so the core cannot
+  # change underneath this transport without a pull request here.
+  "platos-engine==0.2.0",
 ]
 
 [project.optional-dependencies]
@@ -32,10 +31,6 @@ dev = [
 [project.scripts]
 platos-engine-mcp = "platos_engine_mcp.server:main"
 platos-engine-mcp-demo = "platos_engine_mcp.demo:main"
-
-[tool.hatch.metadata]
-# The core dependency is a direct Git reference; the core is not on PyPI yet.
-allow-direct-references = true
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/platos_engine_mcp"]
