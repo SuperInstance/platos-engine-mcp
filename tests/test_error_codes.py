@@ -57,5 +57,7 @@ def test_the_codes_this_server_raises_are_core_codes() -> None:
 def test_the_readme_names_every_core_retryability() -> None:
     """The retryability vocabulary is the core's too."""
     readme = README.read_text(encoding="utf-8")
-    missing = sorted(value for value in {r.value for r in Retryability} if f"`{value}`" not in readme)
+    missing = sorted(
+        value for value in {r.value for r in Retryability} if f"`{value}`" not in readme
+    )
     assert not missing, f"retryabilities the core defines and the README does not: {missing}"
